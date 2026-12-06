@@ -17,7 +17,7 @@ MechDog Physical AI is an autonomous patrol system in which one quadruped robot 
 
 **Tech stack:** Python 3.12, FastAPI, WebSocket, SQLite, YOLOX-S with ONNX Runtime DirectML, Qwen2-VL-2B-Instruct, ESP32 firmware (MechDog, Seeed XIAO ESP32S3 Sense camera, FHL-LD19 LiDAR relay), three.js, pytest, GitHub Actions.
 
-**Team project:** a team of three; I authored 127 of the repository's 501 pull requests. My part: the FastAPI/WebSocket control dashboard integration, LiDAR integration (LD19 relay firmware, mount-angle calibration, navigation integration), autonomous patrol logic, and the Korean voice assistant pipeline.
+**Team project:** a team of three; I authored 127 of the 501 pull requests opened in the repository (the Korean section's 479 counts merged PRs as of 2026-10-09). My part: the FastAPI/WebSocket control dashboard integration, LiDAR integration (LD19 relay firmware, mount-angle calibration, navigation integration), autonomous patrol logic, and the Korean voice assistant pipeline.
 
 **Demo:** the [demo-final release](https://github.com/PJW-1/mechadog/releases/tag/demo-final) has the demo video (3 min 9 s): the demo unit `mechdog-02` completing one factory-mode lap S0→A→B→C→D→S0 and a guard-mode authentication and alarm. Faces in the video are mosaicked.
 
@@ -25,12 +25,12 @@ MechDog Physical AI is an autonomous patrol system in which one quadruped robot 
 
 ![Control dashboard, integrated view: 3D digital twin of a factory floor with two robots, an attention marker and a patrol route](docs/screenshots/dashboard-3d-twin.jpg)
 
-*Integrated control view (통합 관제) with the three.js digital twin. This is the built-in example factory layout (`factory-layout.json`) that the dashboard shows when no robot is connected; robots, the "확인 필요" marker and the route are sample data.*
+*Integrated control view (통합 관제) with the three.js digital twin. This is the built-in example factory layout (`factory-layout.json`) that the dashboard shows when its control server does not answer (`/health`), as in a static preview; robots, the "확인 필요" marker and the route are sample data.*
 
 | | |
 | :---: | :---: |
 | ![2D view of the saved LiDAR occupancy map with zones A to D and the robot pose marker](docs/screenshots/dashboard-lidar-map.jpg) | ![Zones and routes page with the saved demo route S0 to A, B, C, D and back drawn as numbered waypoints over the LiDAR map](docs/screenshots/zones-routes.jpg) |
-| Live runtime with the mock robot: the saved LiDAR map of the demo site (`maps/home_20261006_remap2`) with zones A to D. The robot marker is the seeded start pose S0; the mock sends no LiDAR scans, so the pose does not move. | Zones and routes (구역 · 동선): the saved demo route S0→A→B→C→D→S0 over the same map, with the A* check reporting a drivable 17.1 m. |
+| Live runtime with the mock robot: the saved LiDAR map of the demo site (`maps/home_20261006_remap2`) with zones A to D. The robot marker is the seeded start pose S0; the mock sends no LiDAR scans, so the pose does not move. The stored-events counter comes from local test history. | Zones and routes (구역 · 동선), same mock-robot runtime: the saved demo route S0→A→B→C→D→S0 over the same map. The straight segments pass the collision check on the saved map, 17.1 m in total. |
 | ![Event review page listing sample incidents with escalation level and review status](docs/screenshots/event-review.jpg) | ![Integrated view with the virtual robot camera window open over the 3D factory](docs/screenshots/dashboard-3d-robot-view.jpg) |
 | Event review (사건 검토) with example incidents: escalation level, review status and the evidence fields. | The same example view with the camera window open; in example mode it renders the robot's virtual 3D viewpoint and labels it "예시 화면 · 실시간 아님" (not live). |
 
@@ -54,7 +54,7 @@ python tools/mock/mock_mechdog.py --device mechdog-02
 python -m host.runtime --device mechdog-02 --robot-ip 127.0.0.1 --no-vision --dashboard-port 8000 --lidar-device lidar-mock --pose-seed=-0.02,-0.694,-4.5 --reset-on-start
 ```
 
-The 3D example factory appears when the dashboard is opened without a robot connection, for example by serving `host/dashboard/` with `python -m http.server` and opening `/glass-preview/`.
+The 3D example factory appears when the dashboard cannot reach its control server, for example by serving `host/dashboard/` with `python -m http.server` and opening `/glass-preview/`.
 
 _한국어 설명은 아래에 있습니다._
 
