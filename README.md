@@ -4,6 +4,31 @@
 
 [![CI](https://github.com/PJW-1/mechadog/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/PJW-1/mechadog/actions/workflows/ci.yml)
 
+## English summary
+
+MechDog Physical AI is an autonomous patrol system in which one quadruped robot (Hiwonder MechDog) runs night-security and industrial-safety patrols. In each patrol it works in either guard mode (confirm, authenticate and alarm on intruders) or factory mode (detect fallen people, fallen objects and blocked aisles), and never mixes the two. It takes over the repetitive patrol and first-pass judgement that people otherwise do, while a human confirms and clears alarms on a control screen and can trigger an emergency stop.
+
+**Key features**
+- Two-tier safety: link loss, low voltage and obstacle stops are decided by the robot firmware (Tier 1), so the robot stops by itself if the host goes down; person confirmation, authentication and alarms are decided on the GPU host (Tier 2).
+- Fail-safe control link: 10 Hz commands and telemetry; the robot latches fail-safe after 600 ms without a valid command, and only a human reset plus the robot's own report clears it.
+- Vision pipeline: YOLOX-S person detection (ONNX Runtime DirectML), a local VLM (Qwen2-VL-2B-Instruct) for single-scene questions such as a fallen person, and a custom-trained PPE (helmet and vest) detector.
+- FastAPI control server with WebSocket status at 10 Hz, manual control, emergency stop, an incident blackbox and SQLite incident history.
+- A mock robot (`tools/mock/mock_mechdog.py`) lets the runtime and dashboard run without hardware; CI runs lint, type checks, pytest and firmware builds.
+
+**Tech stack** — Python 3.12, FastAPI, WebSocket, SQLite, YOLOX-S with ONNX Runtime DirectML, Qwen2-VL-2B-Instruct, ESP32 firmware (MechDog, Seeed XIAO ESP32S3 Sense camera, FHL-LD19 LiDAR relay), pytest, GitHub Actions.
+
+**Quick start** (Python 3.12 or newer; run the second and third commands in separate terminals, then open http://127.0.0.1:8000/)
+```sh
+pip install -r requirements.txt
+python tools/mock/mock_mechdog.py --device mechdog-01
+python -m host.runtime --device mechdog-01 --robot-ip 127.0.0.1 --no-vision --dashboard-port 8000
+```
+
+**Team project** — Team project; my contribution: TODO(role).
+
+_한국어 설명은 아래에 있습니다._
+
+
 저장소 이름 `mechadog` 은 이 MechDog 순찰 로봇 프로젝트를 가리킵니다.
 
 ## 해결하려는 문제
