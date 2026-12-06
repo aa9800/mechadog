@@ -15,19 +15,48 @@ MechDog Physical AI is an autonomous patrol system in which one quadruped robot 
 - FastAPI control server with WebSocket status at 10 Hz, manual control, emergency stop, an incident blackbox and SQLite incident history.
 - A mock robot (`tools/mock/mock_mechdog.py`) lets the runtime and dashboard run without hardware; CI runs lint, type checks, pytest and firmware builds.
 
-**Tech stack** — Python 3.12, FastAPI, WebSocket, SQLite, YOLOX-S with ONNX Runtime DirectML, Qwen2-VL-2B-Instruct, ESP32 firmware (MechDog, Seeed XIAO ESP32S3 Sense camera, FHL-LD19 LiDAR relay), pytest, GitHub Actions.
+**Tech stack:** Python 3.12, FastAPI, WebSocket, SQLite, YOLOX-S with ONNX Runtime DirectML, Qwen2-VL-2B-Instruct, ESP32 firmware (MechDog, Seeed XIAO ESP32S3 Sense camera, FHL-LD19 LiDAR relay), three.js, pytest, GitHub Actions.
 
-**Quick start** (Python 3.12 or newer; run the second and third commands in separate terminals, then open http://127.0.0.1:8000/. The mock robot starts latched in FAILSAFE, so press RESET_SAFE on the dashboard before driving it)
+**Team project:** a team of three; I authored 127 of the repository's 501 pull requests. My part: the FastAPI/WebSocket control dashboard integration, LiDAR integration (LD19 relay firmware, mount-angle calibration, navigation integration), autonomous patrol logic, and the Korean voice assistant pipeline.
+
+**Demo:** the [demo-final release](https://github.com/PJW-1/mechadog/releases/tag/demo-final) has the demo video (3 min 9 s): the demo unit `mechdog-02` completing one factory-mode lap S0→A→B→C→D→S0 and a guard-mode authentication and alarm. Faces in the video are mosaicked.
+
+## Screenshots
+
+![Control dashboard, integrated view: 3D digital twin of a factory floor with two robots, an attention marker and a patrol route](docs/screenshots/dashboard-3d-twin.jpg)
+
+*Integrated control view (통합 관제) with the three.js digital twin. This is the built-in example factory layout (`factory-layout.json`) that the dashboard shows when no robot is connected; robots, the "확인 필요" marker and the route are sample data.*
+
+| | |
+| :---: | :---: |
+| ![2D view of the saved LiDAR occupancy map with zones A to D and the robot pose marker](docs/screenshots/dashboard-lidar-map.jpg) | ![Zones and routes page with the saved demo route S0 to A, B, C, D and back drawn as numbered waypoints over the LiDAR map](docs/screenshots/zones-routes.jpg) |
+| Live runtime with the mock robot: the saved LiDAR map of the demo site (`maps/home_20261006_remap2`) with zones A to D. The robot marker is the seeded start pose S0; the mock sends no LiDAR scans, so the pose does not move. | Zones and routes (구역 · 동선): the saved demo route S0→A→B→C→D→S0 over the same map, with the A* check reporting a drivable 17.1 m. |
+| ![Event review page listing sample incidents with escalation level and review status](docs/screenshots/event-review.jpg) | ![Integrated view with the virtual robot camera window open over the 3D factory](docs/screenshots/dashboard-3d-robot-view.jpg) |
+| Event review (사건 검토) with example incidents: escalation level, review status and the evidence fields. | The same example view with the camera window open; in example mode it renders the robot's virtual 3D viewpoint and labels it "예시 화면 · 실시간 아님" (not live). |
+
+<p align="center"><img src="docs/screenshots/robot-demo-frame.jpg" alt="MechDog quadruped with the LiDAR and camera mounted, walking along tape lines on a wooden floor" width="360"></p>
+<p align="center"><em>Frame from the team demo video: <code>mechdog-02</code> with its LiDAR and camera mounted, walking along the floor tape lines.</em></p>
+
+## Quick start
+
+Python 3.12 or newer. Run the second and third commands in separate terminals, then open http://127.0.0.1:8000/. The mock robot starts latched in FAILSAFE, so press RESET_SAFE on the dashboard before driving it.
+
 ```sh
 pip install -r requirements.txt
 python tools/mock/mock_mechdog.py --device mechdog-01
 python -m host.runtime --device mechdog-01 --robot-ip 127.0.0.1 --no-vision --dashboard-port 8000
 ```
 
-**Team project** — Team project of three (I authored 127 of its 501 pull requests). My part: the FastAPI/WebSocket control dashboard integration, LiDAR integration (LD19 relay firmware, mount-angle calibration, navigation integration), autonomous patrol logic, and the Korean voice assistant pipeline.
+To see the saved LiDAR map, zones and demo route (as in the screenshots above), run the demo unit's profile instead. No LiDAR hardware is needed; the map comes from `maps/`:
+
+```sh
+python tools/mock/mock_mechdog.py --device mechdog-02
+python -m host.runtime --device mechdog-02 --robot-ip 127.0.0.1 --no-vision --dashboard-port 8000 --lidar-device lidar-mock --pose-seed=-0.02,-0.694,-4.5 --reset-on-start
+```
+
+The 3D example factory appears when the dashboard is opened without a robot connection, for example by serving `host/dashboard/` with `python -m http.server` and opening `/glass-preview/`.
 
 _한국어 설명은 아래에 있습니다._
-
 
 저장소 이름 `mechadog` 은 이 MechDog 순찰 로봇 프로젝트를 가리킵니다.
 
@@ -144,7 +173,7 @@ flowchart TD
 
 ## 실제 시연
 
-2026-10-06 현장에서 시연 기체 `mechdog-02` 가 시연 동선 한 바퀴를 완주했고, 같은 날 리허설과 촬영에서 쓰러짐 확정·PPE 위반 경고·관제 화면의 경보 확인 뒤 순찰 재개까지 이어서 확인했습니다. 화기 위험물 경로는 시연 기체가 쓰는 로봇 시점 합성 후보(`hazard-synth-v2`)가 실물 라이터 사진 오프라인 평가에서 0.87·0.88 로 검출한 것까지 확인했고, 로봇 실시간 재검증은 하지 않았습니다. 같은 날 이전 모델 `hazard-v1` 은 실물 라이터·보조배터리를 검출하지 못했으며, 보조배터리는 시연에서 뺐습니다([위험물 검출 기록](docs/measurements/2026-10-06-field-patrol.md#4-위험물-검출과-합성-학습-후보), [시연 시나리오](docs/features/factory-demo-scenario.md)). 세션별 집계와 한계는 [10-06 현장 실측](docs/measurements/2026-10-06-field-patrol.md)에 있습니다.
+2026-10-06 현장에서 시연 기체 `mechdog-02` 가 시연 동선 한 바퀴를 완주했고, 같은 날 리허설과 촬영에서 쓰러짐 확정·PPE 위반 경고·관제 화면의 경보 확인 뒤 순찰 재개까지 이어서 확인했습니다. 화기 위험물 경로는 시연 기체가 쓰는 로봇 시점 합성 후보(`hazard-synth-v2`)가 실물 라이터 사진 오프라인 평가에서 0.87·0.88 로 검출한 것까지 확인했고, 로봇 실시간 재검증은 하지 않았습니다. 같은 날 이전 모델 `hazard-v1` 은 실물 라이터·보조배터리를 검출하지 못했으며, 보조배터리는 시연에서 뺐습니다([위험물 검출 기록](docs/measurements/2026-10-06-field-patrol.md#4-위험물-검출과-합성-학습-후보), [시연 시나리오](docs/features/factory-demo-scenario.md)). 세션별 집계와 한계는 [10-06 현장 실측](docs/measurements/2026-10-06-field-patrol.md)에 있습니다. 공장 모드 한 바퀴와 경비 모드 인증·경보를 담은 시연 영상(3분 9초, 얼굴 모자이크)은 [demo-final 릴리스](https://github.com/PJW-1/mechadog/releases/tag/demo-final)에 있습니다.
 
 **로봇 없이 5분 안에 보기**
 
@@ -157,6 +186,13 @@ python -m host.runtime --device mechdog-01 --robot-ip 127.0.0.1 --no-vision --da
 ```
 
 첫째 줄은 의존성을 설치하고, 둘째 줄은 가상 로봇을 띄우고, 셋째 줄은 카메라 없이 런타임과 관제 서버를 띄웁니다. 둘째·셋째 명령은 서로 다른 터미널에서 실행하고 http://127.0.0.1:8000/ 을 엽니다. 이 주소는 관제 화면(`/glass-preview/`)으로 연결됩니다. 가상 로봇은 실제 로봇처럼 안전 잠금(FAILSAFE)이 걸린 채 켜지므로, 움직이려면 먼저 관제 화면의 «안전 해제 (RESET_SAFE)» 를 누릅니다. 실제 로봇에 연결한 상태에서는 관제 화면의 수동 조작이 로봇을 움직입니다.
+
+저장된 LiDAR 지도·구역·시연 동선까지 보려면 시연 기체 프로파일로 띄웁니다. LiDAR 장비는 필요 없고, 지도는 `maps/` 에서 읽습니다. 가상 로봇은 스캔을 보내지 않으므로 로봇 표시는 시작 자세 S0 에 머뭅니다.
+
+```sh
+python tools/mock/mock_mechdog.py --device mechdog-02
+python -m host.runtime --device mechdog-02 --robot-ip 127.0.0.1 --no-vision --dashboard-port 8000 --lidar-device lidar-mock --pose-seed=-0.02,-0.694,-4.5 --reset-on-start
+```
 
 시험은 하드웨어 없이 `pip install -r requirements-dev.txt` 뒤 `python -m pytest -q` 로 돌립니다(린트·커버리지 검사까지 포함한 명령은 [CONTRIBUTING 8절](CONTRIBUTING.md#8-로컬-검증-pr-전)).
 
