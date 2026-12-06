@@ -17,14 +17,14 @@ MechDog Physical AI is an autonomous patrol system in which one quadruped robot 
 
 **Tech stack** — Python 3.12, FastAPI, WebSocket, SQLite, YOLOX-S with ONNX Runtime DirectML, Qwen2-VL-2B-Instruct, ESP32 firmware (MechDog, Seeed XIAO ESP32S3 Sense camera, FHL-LD19 LiDAR relay), pytest, GitHub Actions.
 
-**Quick start** (Python 3.12 or newer; run the second and third commands in separate terminals, then open http://127.0.0.1:8000/)
+**Quick start** (Python 3.12 or newer; run the second and third commands in separate terminals, then open http://127.0.0.1:8000/. The mock robot starts latched in FAILSAFE, so press RESET_SAFE on the dashboard before driving it)
 ```sh
 pip install -r requirements.txt
 python tools/mock/mock_mechdog.py --device mechdog-01
 python -m host.runtime --device mechdog-01 --robot-ip 127.0.0.1 --no-vision --dashboard-port 8000
 ```
 
-**Team project** — Team project; my contribution: TODO(role).
+**Team project** — Team project of three (I authored 127 of its 501 pull requests). My part: the FastAPI/WebSocket control dashboard integration, LiDAR integration (LD19 relay firmware, mount-angle calibration, navigation integration), autonomous patrol logic, and the Korean voice assistant pipeline.
 
 _한국어 설명은 아래에 있습니다._
 
