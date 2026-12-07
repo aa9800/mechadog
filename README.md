@@ -1,7 +1,7 @@
 # MechDog Physical AI
 
-> Autonomous quadruped patrol system that runs night-security guarding and industrial-safety inspection in separate modes on a single Hiwonder MechDog, with perception and decision-making on a host PC.  
-> 야간 경비 순찰과 산업안전 점검을 4족 보행 로봇 한 대가 운용 모드로 나눠 수행하는 자율 순찰 시스템입니다. 인지·판단은 호스트 PC에서 처리합니다.
+> Autonomous quadruped patrol system that runs night-security guarding and industrial-safety inspection in separate modes on a single Hiwonder MechDog: perception and patrol decisions run on a host PC, while safety stops are handled by the robot firmware.  
+> 야간 경비 순찰과 산업안전 점검을 4족 보행 로봇 한 대가 운용 모드로 나눠 수행하는 자율 순찰 시스템입니다. 인지·순찰 판단은 호스트 PC가 맡고, 안전 정지는 로봇 펌웨어가 처리합니다.
 
 [![CI](https://github.com/PJW-1/mechadog/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/PJW-1/mechadog/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
@@ -13,7 +13,7 @@
 
 ## English Summary
 
-MechDog Physical AI automates repetitive patrol and first-pass judgement on a quadruped robot (Hiwonder MechDog). Each patrol runs in either **guard mode** (confirm, authenticate, and alarm on intruders) or **factory mode** (detect fallen people, fallen objects, and blocked aisles), and never mixes the two. A human operator confirms and clears alarms on the control dashboard and can trigger an emergency stop at any time.
+MechDog Physical AI automates repetitive patrol and first-pass judgement on a quadruped robot (Hiwonder MechDog). Each patrol runs in either **guard mode** (confirm, authenticate, and alarm on intruders) or **factory mode** (detect fallen people, fallen objects, and blocked aisles), and never mixes the two. A human operator confirms and clears alarms on the control dashboard and can request an emergency stop from a connected, non-read-only control view (physical stop must still be confirmed on the robot itself).
 
 ### Key Features
 
@@ -21,7 +21,7 @@ MechDog Physical AI automates repetitive patrol and first-pass judgement on a qu
 - **Fail-safe control link:** 10 Hz commands and telemetry. The robot latches fail-safe after 600 ms without a valid command, and only a human reset plus the robot's own report clears it.
 - **Vision pipeline (Host PC):** YOLOX-S person detection (ONNX Runtime DirectML), a local VLM (Qwen2-VL-2B-Instruct) for single-scene questions such as a fallen person, and a custom-trained PPE (helmet and vest) detector.
 - **Control server & observability:** FastAPI server with 10 Hz WebSocket status, manual control, emergency stop, an incident blackbox, and SQLite incident history.
-- **Hardware-free testing:** A mock robot (`tools/mock/mock_mechdog.py`) runs the runtime and dashboard without hardware. CI runs lint, type checks, pytest, and firmware builds.
+- **Hardware-free testing:** Using the mock robot (`tools/mock/mock_mechdog.py`), the host runtime and dashboard can be run without hardware. CI runs lint, type checks, pytest, and firmware builds.
 
 ### Tech Stack
 
@@ -45,8 +45,8 @@ The [demo-final release](https://github.com/PJW-1/mechadog/releases/tag/demo-fin
 ### Known Limitations
 
 - **3D dashboard view:** The 3D factory scene is a built-in example layout (`factory-layout.json`) shown when the control server (`/health`) does not respond; robots, markers, and routes in that view are sample data, and the virtual camera window is labeled not live.
-- **PPE validation scope:** The deployed PPE model (`ppe-v5`) passed XIAO acceptance on upright subjects across 4 distance bands; crouching, cropped heads, and post-posture-change (`pitch-up`, `sit`) frames are outside the validated scope.
-- **Fire-hazard detector:** `hazard-synth-v2` was verified offline on real lighter photos (scores 0.87 and 0.88), without live robot re-verification; the power bank item was dropped from the demo.
+- **PPE validation scope:** The deployed PPE model (`ppe-v5`) passed XIAO acceptance on upright subjects across 4 wearing conditions (`standing-all`, `standing-nohelmet`, `standing-novest`, `standing-none`), each tested in 4 directions; crouching, cropped heads, and post-posture-change (`pitch-up`, `sit`) frames are outside the validated scope.
+- **Fire-hazard detector:** In an offline evaluation of 9 real photos, `hazard-synth-v2` detected two unseen lighter photos at scores `0.87` and `0.88`, detected `0/5` power bank photos, and had 1 false positive (score `0.54`). It was not re-verified live on the robot, and the power bank item was dropped from the demo.
 - **Safety & soak tests:** The ultrasonic stop threshold was revised from 25 cm to 7 cm on 2026-10-06 without repeating the bench test at 7 cm. No standalone 600 s continuous run test was conducted (30 logged field sessions on 2026-10-06 had 12 `LINK_LOST` events across 10 sessions, with 0 during the completed patrol laps).
 - **VLM & replay scope:** The local 2B VLM is restricted to single-image closed questions (two-image comparison failed). Session replay was verified on synthetic sessions only because no recorded field session was available.
 
@@ -72,7 +72,7 @@ The [demo-final release](https://github.com/PJW-1/mechadog/releases/tag/demo-fin
 
 ## Quick Start
 
-Requires **Python 3.12+**. Run the second and third commands in separate terminals, then open `http://127.0.0.1:8000/`. The mock robot starts latched in `FAILSAFE`, so press `RESET_SAFE` on the dashboard before driving it.
+Requires **Python 3.12+**. Run the second and third commands in separate terminals, then open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). The mock robot starts latched in `FAILSAFE`, so press `RESET_SAFE` on the dashboard before driving it.
 
 ### 1. Basic Mock Runtime
 
@@ -84,7 +84,7 @@ python -m host.runtime --device mechdog-01 --robot-ip 127.0.0.1 --no-vision --da
 
 ### 2. Saved LiDAR Map, Zones & Demo Route
 
-No LiDAR hardware is needed; the map loads from `maps/`.
+Stop the two processes from step 1 first, then run these two `mechdog-02` commands in separate terminals instead (no LiDAR hardware is needed; the map loads from `maps/`):
 
 ```sh
 python tools/mock/mock_mechdog.py --device mechdog-02
@@ -120,7 +120,7 @@ Hiwonder MechDog(ESP32) 위에 Seeed XIAO ESP32S3 Sense 카메라와 Host PC 를
 | **인지·AI** | PPE(보호구) 검출 모델 개발·검증 |
 
 - WBS 항목별 담당 기록은 [담당자별 작업 목록](docs/internal/ASSIGNMENTS.md)에 있습니다. 이 목록은 WBS 항목을 두 묶음으로 기록하며, `L1·L2` 는 임베디드·하드웨어 항목, `S` 는 시스템·통합 항목입니다. WBS 의 PPE 항목(`3.7.x`)도 `S` 묶음에 잡혀 있습니다.
-- **본인 기여**: 전체 오픈 PR 501건 중 127건 작성(2026-10-09 기준 병합 PR은 479건). FastAPI/WebSocket 관제 대시보드 통합, LiDAR 통합(LD19 중계 펌웨어·장착 각도 보정·항법 연동), 자율 순찰 로직, 한국어 음성 어시스턴트 파이프라인을 담당했습니다.
+- **본인 기여**: 저장소에 개설된 전체 PR 501건 중 127건을 작성했습니다(2026-10-09 기준 병합 PR은 479건). FastAPI/WebSocket 관제 대시보드 통합, LiDAR 통합(LD19 중계 펌웨어·장착 각도 보정·항법 연동), 자율 순찰 로직, 한국어 음성 어시스턴트 파이프라인을 담당했습니다.
 
 ### 하드웨어 구성
 
@@ -238,11 +238,11 @@ python tools/mock/mock_mechdog.py --device mechdog-01
 python -m host.runtime --device mechdog-01 --robot-ip 127.0.0.1 --no-vision --dashboard-port 8000
 ```
 
-둘째·셋째 명령은 서로 다른 터미널에서 실행한 뒤 `http://127.0.0.1:8000/` 을 엽니다(관제 화면 `/glass-preview/` 로 연결됩니다). 가상 로봇은 실제 로봇처럼 안전 잠금(`FAILSAFE`)이 걸린 채 켜지므로, 움직이려면 먼저 관제 화면의 «안전 해제 (RESET_SAFE)» 를 누릅니다. 실제 로봇에 연결한 상태에서는 관제 화면의 수동 조작이 로봇을 움직입니다.
+둘째·셋째 명령은 서로 다른 터미널에서 실행한 뒤 [http://127.0.0.1:8000/](http://127.0.0.1:8000/) 을 엽니다(관제 화면 `/glass-preview/` 로 연결됩니다). 가상 로봇은 실제 로봇처럼 안전 잠금(`FAILSAFE`)이 걸린 채 켜지므로, 움직이려면 먼저 관제 화면의 «안전 해제 (RESET_SAFE)» 를 누릅니다. 실제 로봇에 연결한 상태에서는 관제 화면의 수동 조작이 로봇을 움직입니다.
 
 ### 저장된 LiDAR 지도·시연 동선 보기
 
-LiDAR 장비는 필요 없고, 지도는 `maps/` 에서 읽습니다. 가상 로봇은 스캔을 보내지 않으므로 로봇 표시는 시작 자세 `S0` 에 머뭅니다.
+위 기본 목업 실행의 두 프로세스를 종료한 뒤, 대신 아래 `mechdog-02` 명령 두 개를 서로 다른 터미널에서 실행합니다. LiDAR 장비는 필요 없고, 지도는 `maps/` 에서 읽습니다. 가상 로봇은 스캔을 보내지 않으므로 로봇 표시는 시작 자세 `S0` 에 머뭅니다.
 
 ```sh
 python tools/mock/mock_mechdog.py --device mechdog-02
