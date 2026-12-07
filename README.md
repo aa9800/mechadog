@@ -1,7 +1,7 @@
 # MechDog Physical AI
 
-> Autonomous quadruped patrol system that runs night-security guarding and industrial-safety inspection in separate modes on a single Hiwonder MechDog: perception and patrol decisions run on a host PC, while safety stops are handled by the robot firmware.  
-> 야간 경비 순찰과 산업안전 점검을 4족 보행 로봇 한 대가 운용 모드로 나눠 수행하는 자율 순찰 시스템입니다. 인지·순찰 판단은 호스트 PC가 맡고, 안전 정지는 로봇 펌웨어가 처리합니다.
+> Autonomous quadruped patrol system that runs night-security guarding and industrial-safety inspection in separate modes on a single Hiwonder MechDog: perception, patrol decisions, and LiDAR forward/emergency stops run on a host PC, while onboard link-loss, low-voltage, and ultrasonic stops run in the robot firmware.<br>
+> 야간 경비 순찰과 산업안전 점검을 4족 보행 로봇 한 대가 운용 모드로 나눠 수행하는 자율 순찰 시스템입니다. 인지·순찰 판단과 LiDAR 정면·비상 정지는 호스트 PC가 맡고, 링크 두절·저전압·초음파 자체 정지는 로봇 펌웨어가 처리합니다.
 
 [![CI](https://github.com/PJW-1/mechadog/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/PJW-1/mechadog/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
@@ -17,7 +17,7 @@ MechDog Physical AI automates repetitive patrol and first-pass judgement on a qu
 
 ### Key Features
 
-- **Two-tier safety:** Link loss, low voltage, and obstacle stops are handled by the robot firmware (Tier 1), so the robot stops by itself if the host goes down. Person confirmation, authentication, and alarms are decided on the GPU host PC (Tier 2).
+- **Two-tier safety:** Link loss, low voltage, and onboard ultrasonic obstacle stops are handled by the robot firmware (Tier 1), so the robot stops by itself if the host goes down. Person confirmation, authentication, alarms, and LiDAR forward/emergency stop checks run on the GPU host PC (Tier 2).
 - **Fail-safe control link:** 10 Hz commands and telemetry. The robot latches fail-safe after 600 ms without a valid command, and only a human reset plus the robot's own report clears it.
 - **Vision pipeline (Host PC):** YOLOX-S person detection (ONNX Runtime DirectML), a local VLM (Qwen2-VL-2B-Instruct) for single-scene questions such as a fallen person, and a custom-trained PPE (helmet and vest) detector.
 - **Control server & observability:** FastAPI server with 10 Hz WebSocket status, manual control, emergency stop, an incident blackbox, and SQLite incident history.
@@ -45,7 +45,7 @@ The [demo-final release](https://github.com/PJW-1/mechadog/releases/tag/demo-fin
 ### Known Limitations
 
 - **3D dashboard view:** The 3D factory scene is a built-in example layout (`factory-layout.json`) shown when the control server (`/health`) does not respond; robots, markers, and routes in that view are sample data, and the virtual camera window is labeled not live.
-- **PPE validation scope:** The deployed PPE model (`ppe-v5`) passed XIAO acceptance on upright subjects across 4 wearing conditions (`standing-all`, `standing-nohelmet`, `standing-novest`, `standing-none`), each tested in 4 directions; crouching, cropped heads, and post-posture-change (`pitch-up`, `sit`) frames are outside the validated scope.
+- **PPE validation scope:** The deployed PPE model (`ppe-v5`) passed XIAO acceptance on upright subjects across 4 wearing conditions (`standing-all`, `standing-nohelmet`, `standing-novest`, `standing-none`), each tested in 4 directions. Passing the per-direction threshold (≥3 directions) relies on the pre-fixed carry-over rule counting an already-confirmed violation across turns; counting only new violation-confirmation edges yields 2, 2, and 1 directions across the three violation conditions. Crouching, cropped heads, and post-posture-change (`pitch-up`, `sit`) frames are outside the validated scope.
 - **Fire-hazard detector:** In an offline evaluation of 9 real photos, `hazard-synth-v2` detected two unseen lighter photos at scores `0.87` and `0.88`, detected `0/5` power bank photos, and had 1 false positive (score `0.54`). It was not re-verified live on the robot, and the power bank item was dropped from the demo.
 - **Safety & soak tests:** The ultrasonic stop threshold was revised from 25 cm to 7 cm on 2026-10-06 without repeating the bench test at 7 cm. No standalone 600 s continuous run test was conducted (30 logged field sessions on 2026-10-06 had 12 `LINK_LOST` events across 10 sessions, with 0 during the completed patrol laps).
 - **VLM & replay scope:** The local 2B VLM is restricted to single-image closed questions (two-image comparison failed). Session replay was verified on synthetic sessions only because no recorded field session was available.
@@ -104,8 +104,8 @@ _이하 한국어 상세 설명입니다. 저장소 이름 `mechadog` 은 이 Me
 야간 경비와 산업안전 점검은 사람이 정해진 경로를 반복해서 돌며 이상을 찾는 일입니다. 이 프로젝트는 그 반복 순찰과 1차 판단을 로봇 시스템에 맡깁니다.
 
 - **운용 모드 분리**: 순찰마다 **경비 모드**(침입자 확인·인증·경보)와 **공장 모드**(쓰러짐·넘어진 물건·막힌 통로 판독) 중 하나로 움직이며, 한 순찰에서 두 모드의 판단을 섞지 않습니다([ADR-33](docs/DECISIONS.md#adr-33)).
-- **공장 모드 시연 범위**: 구역 4곳을 고정 순서로 돌며 이동 중 막힘 우회, 화기 위험구역의 위험물 경고, 쓰러진 사람과 보호구 판정을 한 바퀴에 보여 줍니다([시연 시나리오](docs/features/factory-demo-scenario.md)). 시연 기체 `mechdog-02` 는 저장해 둔 시연 동선 `S0→A→B→C→D→S0` 을 따라 돌며, 위험구역은 A(작업실), 위험물은 라이터, 보호구 착용 필수 구역은 C 입니다([ADR-47](docs/DECISIONS.md#adr-47)).
-- **사람의 개입 지점**: 사람은 관제 화면에서 경보를 확인·해제하거나 비상정지를 누를 때 개입합니다. 최고 단계 경보(L3)와 페일세이프는 로봇이 스스로 풀지 않습니다.
+- **공장 모드 시연 시나리오**: 구역 4곳을 고정 순서로 돌며 이동 중 막힘 우회, 화기 위험구역의 위험물 경고, 쓰러진 사람과 보호구 판정을 한 바퀴에 묶은 시나리오입니다([시연 시나리오](docs/features/factory-demo-scenario.md)). 시연 기체 `mechdog-02` 는 저장 동선 `S0→A→B→C→D→S0` 을 따르며 위험구역은 A(작업실), 위험물은 라이터, 보호구 필수 구역은 C 입니다([ADR-47](docs/DECISIONS.md#adr-47)). 실제 확인 범위는 실기 동선 완주·쓰러짐 확정·보호구 위반 경고까지이며, 막힘 우회는 가상 장애물(목업) 1회 성공, 위험물(`hazard-synth-v2`)은 실물 라이터 사진 오프라인 평가까지만 확인했습니다([10-06 현장 실측](docs/measurements/2026-10-06-field-patrol.md)).
+- **사람의 개입 지점**: 사람은 관제 화면에서 경보를 확인·해제하거나, 연결된 비읽기전용 관제 화면에서 비상정지를 요청할 때 개입합니다(실제 정지는 본체에서 직접 확인해야 합니다). 래치된 최고 단계 경보(`L3`)와 페일세이프는 관리자 확인 없이 풀리지 않으며, 화면에 `L3` 로 표시되는 보호구(PPE) 위반 경고는 비래치로 일정 시간이 지나면 자동으로 내려갑니다.
 
 ## 시스템 구성과 역할 분담
 
@@ -139,8 +139,8 @@ Hiwonder MechDog(ESP32) 위에 Seeed XIAO ESP32S3 Sense 카메라와 Host PC 를
 
 ### 온보드 안전(Tier 1)과 Host 판단(Tier 2)을 나눈 이유
 
-- **로봇 펌웨어(Tier 1)**: 링크 두절·저전압·장애물 정지처럼 늦으면 사고가 나는 안전 정지는 로봇 펌웨어가 처리합니다. Host 가 꺼져도 로봇은 스스로 멈춥니다.
-- **호스트 PC(Tier 2)**: 사람 확인·인증·경보처럼 AI 모델과 문맥이 필요한 판단은 GPU 가 있는 Host PC 가 처리합니다. 로봇에서는 AI 추론을 하지 않습니다([ADR-3](docs/DECISIONS.md#adr-3)).
+- **로봇 펌웨어(Tier 1)**: 링크 두절·저전압·초음파 근거리 정지처럼 늦으면 사고가 나는 자체 안전 정지는 로봇 펌웨어가 처리합니다. Host 가 꺼져도 로봇은 스스로 멈춥니다.
+- **호스트 PC(Tier 2)**: 사람 확인·인증·경보처럼 AI 모델과 문맥이 필요한 판단과 LiDAR 정면 정지·비상정지 조건 판정은 GPU 가 있는 Host PC 가 처리합니다. 로봇에서는 AI 추론을 하지 않습니다([ADR-3](docs/DECISIONS.md#adr-3)).
 - **래치 우선 원칙**: Host 는 로봇이 보고한 래치를 따라갈 뿐 로봇의 안전 판정을 덮어쓰지 않습니다. 결정의 근거는 [대표 설계 결정](docs/design-decisions.md)에 정리했습니다.
 
 ### 대표 판단 흐름: 경비 모드에서 사람을 만났을 때
@@ -176,7 +176,7 @@ flowchart TD
 - **600ms 페일세이프 래치**: 로봇은 마지막 유효 명령 뒤 600ms 동안 다음 명령이 없으면 스스로 페일세이프로 래치합니다. 300ms 로는 무선 구간 지연 때문에 래치가 반복되는 것을 실측으로 확인해 정한 값입니다([ADR-39](docs/DECISIONS.md#adr-39), [사례 1](docs/case-studies/01-command-timeout.md)).
 - **안전 해제 조건**: 사람이 해제를 누르고 로봇이 `safety_latched=false` 를 보고해야만 끝납니다. Host 가 보낸 값을 되돌려 받는 `state` 는 판단에 쓰지 않습니다([ADR-21](docs/DECISIONS.md#adr-21), [사례 3](docs/case-studies/03-echoed-state-self-lock.md)).
 - **E-Stop 최우선**: E-Stop 명령은 다른 모든 조건보다 우선해 로봇을 래치합니다([제어 링크와 페일세이프](docs/features/failsafe.md)).
-- **이중 장애물 정지**: 주행 중 정지는 LiDAR 정면 정지(센서 중심 0.25m)가 먼저 맡고, 초음파가 7cm 미만을 연속 2표본 읽으면 로봇이 전진을 멈추며 10cm 를 넘으면 스스로 풉니다. 초음파는 LiDAR 높이 아래의 낮은 물체를 막는 마지막 안전장치입니다([순찰 중 장애물 대응](docs/features/patrol-obstacle.md), [ADR-47](docs/DECISIONS.md#adr-47)).
+- **이중 장애물 정지**: 주행 중 정지는 호스트의 LiDAR 정면 정지(센서 중심 0.25m)가 먼저 맡고, 초음파가 7cm 미만의 새 표본을 연속 2회 읽으면 로봇이 전진을 멈추며 10cm 이상의 새 표본을 연속 5회 읽으면 스스로 풉니다. 초음파는 LiDAR 높이 아래의 낮은 물체를 막는 마지막 안전장치입니다([순찰 중 장애물 대응](docs/features/patrol-obstacle.md), [ADR-47](docs/DECISIONS.md#adr-47)).
 
 ### 2. 비전·ML 파이프라인
 
@@ -238,7 +238,7 @@ python tools/mock/mock_mechdog.py --device mechdog-01
 python -m host.runtime --device mechdog-01 --robot-ip 127.0.0.1 --no-vision --dashboard-port 8000
 ```
 
-둘째·셋째 명령은 서로 다른 터미널에서 실행한 뒤 [http://127.0.0.1:8000/](http://127.0.0.1:8000/) 을 엽니다(관제 화면 `/glass-preview/` 로 연결됩니다). 가상 로봇은 실제 로봇처럼 안전 잠금(`FAILSAFE`)이 걸린 채 켜지므로, 움직이려면 먼저 관제 화면의 «안전 해제 (RESET_SAFE)» 를 누릅니다. 실제 로봇에 연결한 상태에서는 관제 화면의 수동 조작이 로봇을 움직입니다.
+첫째 줄은 의존성을 설치하고, 둘째 줄은 가상 로봇을 띄우고, 셋째 줄은 카메라 없이 런타임과 관제 서버를 띄웁니다. 둘째·셋째 명령은 서로 다른 터미널에서 실행한 뒤 [http://127.0.0.1:8000/](http://127.0.0.1:8000/) 을 엽니다(관제 화면 `/glass-preview/` 로 연결됩니다). 가상 로봇은 실제 로봇처럼 안전 잠금(`FAILSAFE`)이 걸린 채 켜지므로, 움직이려면 먼저 관제 화면의 «안전 해제 (RESET_SAFE)» 를 누릅니다. 실제 로봇에 연결한 상태에서는 관제 화면의 수동 조작이 로봇을 움직입니다.
 
 ### 저장된 LiDAR 지도·시연 동선 보기
 
