@@ -20,6 +20,7 @@ MechDog Physical AI automates repetitive patrol and first-pass judgement on a qu
 - **Two-tier safety:** Link loss, low voltage, and onboard ultrasonic obstacle stops are handled by the robot firmware (Tier 1), so the robot stops by itself if the host goes down. Person confirmation, authentication, alarms, and LiDAR forward/emergency stop checks run on the GPU host PC (Tier 2).
 - **Fail-safe control link:** 10 Hz commands and telemetry. The robot latches fail-safe after 600 ms without a valid command, and only a human reset plus the robot's own report clears it.
 - **Vision pipeline (Host PC):** YOLOX-S person detection (ONNX Runtime DirectML), a local VLM (Qwen2-VL-2B-Instruct) for single-scene questions such as a fallen person, and a custom-trained PPE (helmet and vest) detector.
+- **LiDAR mapping:** An ESP32 relay sends LD19 scans over UDP to the host, which forwards them to a ROS 2 container running slam_toolbox. The saved map can be exported as static collision walls for Isaac Sim ([`map_to_usd.py`](tools/lidar/map_to_usd.py)). Position accuracy was not measured separately.
 - **Control server & observability:** FastAPI server with 10 Hz WebSocket status, manual control, emergency stop, an incident blackbox, and SQLite incident history.
 - **Hardware-free testing:** Using the mock robot (`tools/mock/mock_mechdog.py`), the host runtime and dashboard can be run without hardware. CI runs lint, type checks, pytest, and firmware builds.
 
@@ -36,7 +37,8 @@ MechDog Physical AI automates repetitive patrol and first-pass judgement on a qu
 
 - **Team size:** 3 members.
 - **Contributions:** Authored 127 of the 501 pull requests opened in the repository (the Korean section's 479 counts merged PRs as of 2026-10-09).
-- **My scope:** FastAPI/WebSocket control dashboard integration, LiDAR integration (LD19 relay firmware, mount-angle calibration, navigation integration), autonomous patrol logic, and the Korean voice assistant pipeline.
+- **My scope:** LiDAR integration (LD19 relay firmware, mount-angle calibration, ROS 2 pose bridge, LiDAR map to Isaac Sim USD), FastAPI/WebSocket control dashboard integration, autonomous patrol logic, and the Korean voice assistant pipeline.
+- **AI tools:** AI coding tools helped write the code; I was responsible for the LiDAR design, integration and tests on the real robot.
 
 ### Demo
 
