@@ -37,7 +37,7 @@ MechDog Physical AI automates repetitive patrol and first-pass judgement on a qu
 
 - **Team size:** 3 members.
 - **Contributions:** Authored 127 of the 501 pull requests opened in the repository (the Korean section's 479 counts merged PRs as of 2026-10-09).
-- **My scope:** LiDAR integration (LD19 relay firmware, mount-angle calibration, ROS 2 pose bridge, LiDAR map to Isaac Sim USD), FastAPI/WebSocket control dashboard integration, autonomous patrol logic, and the Korean voice assistant pipeline.
+- **My scope:** LiDAR localization on a saved map and patrol route following (a teammate wrote the first version of mapping and localization), LD19 relay firmware, mount-angle calibration, ROS 2 pose bridge, LiDAR map to Isaac Sim USD, FastAPI/WebSocket control dashboard integration, and the Korean voice assistant pipeline.
 - **AI tools:** AI coding tools helped write the code; I was responsible for the LiDAR design, integration and tests on the real robot.
 
 ### Demo
